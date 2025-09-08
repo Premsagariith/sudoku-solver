@@ -1,48 +1,76 @@
-var arr = [[], [], [], [], [], [], [], [], []]
+// Select all 81 boxes
+const cells = document.querySelectorAll(".sudoku_grid > div");
 
-for (var i = 0; i < 9; i++) {
-	for (var j = 0; j < 9; j++) {
-		arr[i][j] = document.getElementById(i * 9 + j);
+document.getElementById("GetPuzzle").addEventListener("click", getPuzzle);
+document.getElementById("SolvePuzzle").addEventListener("click", solvePuzzle);
 
-	}
+let board = [];
+
+
+async function getPuzzle() {
+  try {
+    const res = await fetch("https://sudoku-api.vercel.app/api/dosuku");
+    const data = await res.json();
+
+    // API gives puzzle in nested array format
+    board = data.newboard.grids[0].value;
+
+    renderPuzzle(board);
+  } catch (err) {
+    console.error("Error fetching puzzle:", err);
+  }
 }
 
-
-var board = [[], [], [], [], [], [], [], [], []]
-
-function FillBoard(board) {
-	for (var i = 0; i < 9; i++) {
-		for (var j = 0; j < 9; j++) {
-			if (board[i][j] != 0) {
-				arr[i][j].innerText = board[i][j]
-			}
-
-			else
-				arr[i][j].innerText = ''
-		}
-	}
+// Render puzzle into grid
+function renderPuzzle(board) {
+  let k = 0;
+  for (let i = 0; i < 9; i++) {
+    for (let j = 0; j < 9; j++) {
+      const value = board[i][j];
+      cells[k].textContent = value === 0 ? "" : value;
+      k++;
+    }
+  }
 }
 
-let GetPuzzle = document.getElementById('GetPuzzle')
-let SolvePuzzle = document.getElementById('SolvePuzzle')
-
-GetPuzzle.onclick = function () {
-	var xhrRequest = new XMLHttpRequest()
-	xhrRequest.onload = function () {
-		var response = JSON.parse(xhrRequest.response)
-		console.log(response)
-		board = response.board
-		FillBoard(board)
-	}
-	xhrRequest.open('get', 'https://sugoku.herokuapp.com/board?difficulty=easy')
-	//we can change the difficulty of the puzzle the allowed values of difficulty are easy, medium, hard and random
-	xhrRequest.send()
+// Solve puzzle with backtracking
+function solvePuzzle() {
+  if (solve(board, 0, 0)) {
+    renderPuzzle(board);
+  } else {
+    alert("No solution found!");
+  }
 }
 
-SolvePuzzle.onclick = () => {
-	SudokuSolver(board, 0, 0, 9);
-};
+function isSafe(board, row, col, num) {
+  // Row & col check
+  for (let x = 0; x < 9; x++) {
+    if (board[row][x] === num || board[x][col] === num) return false;
+  }
 
-function SudokuSolver(board, i, j, n) {
-	// Write your Code here
+  // 3x3 box check
+  let startRow = row - (row % 3);
+  let startCol = col - (col % 3);
+  for (let i = 0; i < 3; i++) {
+    for (let j = 0; j < 3; j++) {
+      if (board[i + startRow][j + startCol] === num) return false;
+    }
+  }
+  return true;
+}
+
+function solve(board, row, col) {
+  if (row === 9) return true;
+  if (col === 9) return solve(board, row + 1, 0);
+
+  if (board[row][col] !== 0) return solve(board, row, col + 1);
+
+  for (let num = 1; num <= 9; num++) {
+    if (isSafe(board, row, col, num)) {
+      board[row][col] = num;
+      if (solve(board, row, col + 1)) return true;
+      board[row][col] = 0;
+    }
+  }
+  return false;
 }
